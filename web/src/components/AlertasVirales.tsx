@@ -49,7 +49,7 @@ export default function AlertasVirales() {
       </div>
       <div className="-mx-1 mt-2 flex gap-2 overflow-x-auto px-1 pb-1">
         {virales.map((v) => (
-          <Link key={v.id} href={`/p/${v.id}`} scroll={false} className="w-28 shrink-0 overflow-hidden rounded-lg border border-borde bg-panel hover:border-suave/40">
+          <Link key={v.id} href={`/p/${v.id}`} scroll={false} prefetch={false} className="w-28 shrink-0 overflow-hidden rounded-lg border border-borde bg-panel hover:border-suave/40">
             <div className="relative aspect-[9/14] bg-black">
               {v.miniatura_url && (
                 // eslint-disable-next-line @next/next/no-img-element

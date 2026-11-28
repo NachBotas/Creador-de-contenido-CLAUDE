@@ -118,7 +118,7 @@ export default async function VistaPublicaciones({
       {carpetas.length > 0 && (
         <nav aria-label="Carpetas" className="-mx-1 flex gap-1 overflow-x-auto px-1 lg:hidden">
           {[{ id: "", nombre: "Todas las carpetas" }, ...carpetas].map((c) => (
-            <Link
+            <Link prefetch={false}
               key={c.id || "todas"}
               href={enlace(sp, { carpeta: c.id, referente: "", ver: "", limite: "" })}
               scroll={false}
@@ -131,7 +131,7 @@ export default async function VistaPublicaciones({
       )}
       <nav aria-label="Referentes" className="-mx-1 flex gap-1 overflow-x-auto px-1 lg:hidden">
         {[{ id: "", ig_username: "Todos" }, ...referentes].map((r) => (
-          <Link
+          <Link prefetch={false}
             key={r.id || "todos"}
             href={enlace(sp, { referente: r.id, ver: "" })}
             scroll={false}
@@ -162,7 +162,7 @@ export default async function VistaPublicaciones({
         {porFormato && !esHistorias && (
           <div role="tablist" aria-label="Vista" className="inline-flex rounded-lg bg-panel p-1 text-xs">
             {(["grilla", "tablero"] as const).map((v) => (
-              <Link
+              <Link prefetch={false}
                 key={v}
                 role="tab"
                 aria-selected={f.vista === v}
@@ -215,7 +215,7 @@ export default async function VistaPublicaciones({
           ).map(([v, nombre, k]) => {
             const on = !esHistorias && (f.tipo === "todos" ? "" : f.tipo) === v;
             return (
-              <Link
+              <Link prefetch={false}
                 key={k}
                 role="tab"
                 aria-selected={on}
@@ -227,7 +227,7 @@ export default async function VistaPublicaciones({
               </Link>
             );
           })}
-          <Link
+          <Link prefetch={false}
             role="tab"
             aria-selected={esHistorias}
             scroll={false}
@@ -249,7 +249,7 @@ export default async function VistaPublicaciones({
                 ["90", "3 meses"],
               ] as const
             ).map(([d, nombre]) => (
-              <Link
+              <Link prefetch={false}
                 key={d}
                 role="tab"
                 aria-selected={String(diasHist) === d}
@@ -276,7 +276,7 @@ export default async function VistaPublicaciones({
               .map((r, i) => {
                 const nombre = formatos.find((x) => String(x.id) === r.clave)?.nombre ?? "—";
                 return (
-                  <Link
+                  <Link prefetch={false}
                     key={r.clave}
                     href={enlace(sp, { formato: r.clave, ver: "" })}
                     scroll={false}
@@ -302,7 +302,7 @@ export default async function VistaPublicaciones({
           {tabs.map((t) => {
             const on = f.formato === t.valor;
             return (
-              <Link
+              <Link prefetch={false}
                 key={t.valor || "todos"}
                 role="tab"
                 aria-selected={on}
@@ -362,7 +362,7 @@ export default async function VistaPublicaciones({
           }
         >
           {!referentes.length && (
-            <Link href="/referentes" className="rounded-lg bg-acento px-4 py-2 text-sm font-semibold text-black">
+            <Link prefetch={false} href="/referentes" className="rounded-lg bg-acento px-4 py-2 text-sm font-semibold text-black">
               Agregar referentes
             </Link>
           )}
@@ -386,14 +386,14 @@ export default async function VistaPublicaciones({
                 </p>
                 {hayMas && (
                   <div className="flex flex-wrap justify-center gap-2">
-                    <Link
+                    <Link prefetch={false}
                       href={enlace(sp, { limite: String(pubs.length + 40), ver: "" })}
                       scroll={false}
                       className="h-10 rounded-lg border border-borde px-5 text-sm leading-10 hover:bg-panel"
                     >
                       Ver más (40 más)
                     </Link>
-                    <Link
+                    <Link prefetch={false}
                       href={enlace(sp, { limite: String(Math.min(total, 1000)), ver: "" })}
                       scroll={false}
                       className="h-10 rounded-lg px-4 text-sm leading-10 text-suave hover:text-texto"

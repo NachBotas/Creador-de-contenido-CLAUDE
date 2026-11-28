@@ -49,7 +49,7 @@ export default function GrillaHistoriasCliente({ tarjetas }: { tarjetas: Tarjeta
               return (
                 <div key={t.clave} className={`group relative overflow-hidden rounded-xl border bg-panel transition ${marcada ? "border-acento" : "border-borde hover:border-suave/40"}`}>
                   {ids.length > 0 && <Casilla marcada={marcada} onChange={() => alternar(t)} etiqueta={`Seleccionar historias de @${t.usuario}`} />}
-                  <Link href={t.href} className="block">
+                  <Link href={t.href} prefetch={false} className="block">
                     <div className="relative aspect-[9/16] bg-black">
                       {t.portada ? (
                         // eslint-disable-next-line @next/next/no-img-element

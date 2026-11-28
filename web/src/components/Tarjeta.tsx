@@ -22,8 +22,8 @@ export default function Tarjeta({
 }) {
   const esReel = p.tipo === "reel";
   return (
-    <article className="group flex flex-col overflow-hidden rounded-xl border border-borde bg-panel transition hover:border-suave/40">
-      <Link href={href} scroll={false} className="relative block bg-black" aria-label={`Ver detalle: ${p.caption?.slice(0, 60) ?? "publicación"}`}>
+    <article className="group flex flex-col overflow-hidden rounded-xl border border-borde bg-panel transition [contain-intrinsic-size:auto_440px] [content-visibility:auto] hover:border-suave/40">
+      <Link href={href} scroll={false} prefetch={false} className="relative block bg-black" aria-label={`Ver detalle: ${p.caption?.slice(0, 60) ?? "publicación"}`}>
         <div className={esReel ? "aspect-[9/14]" : "aspect-[4/5]"}>
           {p.miniatura_url ? (
             // eslint-disable-next-line @next/next/no-img-element

@@ -172,7 +172,7 @@ export default async function Hooks({ searchParams }: { searchParams: Promise<Re
                 const enLista = guardados.has(f.id);
                 return (
                   <li key={f.id} className="flex gap-3 rounded-xl border border-borde bg-panel p-3">
-                    <Link href={`/p/${f.id}`} scroll={false} className="w-16 shrink-0 overflow-hidden rounded-lg bg-black sm:w-20" aria-label="Ver el reel">
+                    <Link href={`/p/${f.id}`} scroll={false} prefetch={false} className="w-16 shrink-0 overflow-hidden rounded-lg bg-black sm:w-20" aria-label="Ver el reel">
                       <div className="aspect-[9/14]">
                         {f.miniatura_url && (
                           // eslint-disable-next-line @next/next/no-img-element
@@ -195,7 +195,7 @@ export default async function Hooks({ searchParams }: { searchParams: Promise<Re
                         {enLista && vista === "lista" && carpetas.length > 0 && (
                           <SelectorCarpetaHook id={f.id} actual={guardados.get(f.id) ?? null} carpetas={carpetas} />
                         )}
-                        <Link href={`/p/${f.id}`} scroll={false} className="text-xs text-suave hover:text-texto">
+                        <Link href={`/p/${f.id}`} scroll={false} prefetch={false} className="text-xs text-suave hover:text-texto">
                           Ver reel →
                         </Link>
                       </div>
