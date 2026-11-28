@@ -69,8 +69,12 @@ function aplicarFiltros(q: any, f: Filtros, conFormato: boolean) {
   return q;
 }
 
-export async function listarPublicaciones(f: Filtros, limite = 120): Promise<Publicacion[]> {
-  let q = db().from("publicaciones_con_score").select("*");
+// Columnas que usan las grillas (sin transcripciones ni links de video, que pesan y no se muestran).
+const COLUMNAS_GRILLA =
+  "id, referente_id, ig_id, tipo, url, caption, fecha_publicacion, vistas, likes, comentarios, duracion_seg, miniatura_url, slides, formato_id, hook, cta_tipo, palabra_clave, fijado, metrica, outlier, outlier_comentarios, tasa_comentarios, es_ganador";
+
+export async function listarPublicaciones(f: Filtros, limite = 120, completas = false): Promise<Publicacion[]> {
+  let q = db().from("publicaciones_con_score").select(completas ? "*" : COLUMNAS_GRILLA);
   q = aplicarFiltros(q, f, true);
   q = q
     .order(COLUMNA_ORDEN[f.orden] ?? "outlier", { ascending: false, nullsFirst: false })
@@ -78,7 +82,7 @@ export async function listarPublicaciones(f: Filtros, limite = 120): Promise<Pub
     .limit(limite);
   const { data, error } = await q;
   if (error) throw new Error(error.message);
-  return (data ?? []) as Publicacion[];
+  return (data ?? []) as unknown as Publicacion[];
 }
 
 // Cuántas piezas hay por formato y por tipo con los filtros actuales (para las pestañas).
@@ -224,7 +228,7 @@ export async function carpetasDeIdeas(): Promise<Map<string, string | null>> {
   return new Map(((data ?? []) as { publicacion_id: string; carpeta_id: string | null }[]).map((i) => [i.publicacion_id, i.carpeta_id]));
 }
 
-export async function listarIdeas(carpeta = ""): Promise<Publicacion[]> {
+export async function listarIdeas(carpeta = "", completas = false): Promise<Publicacion[]> {
   let q = db().from("ideas").select("publicacion_id, created_at").order("created_at", { ascending: false }).limit(500);
   if (carpeta === "sin") q = q.is("carpeta_id", null);
   else if (carpeta) q = q.eq("carpeta_id", carpeta);
@@ -232,9 +236,9 @@ export async function listarIdeas(carpeta = ""): Promise<Publicacion[]> {
   if (error) throw new Error(error.message);
   const ids = ((ideas ?? []) as { publicacion_id: string }[]).map((i) => i.publicacion_id);
   if (!ids.length) return [];
-  const { data, error: e2 } = await db().from("publicaciones_con_score").select("*").in("id", ids);
+  const { data, error: e2 } = await db().from("publicaciones_con_score").select(completas ? "*" : COLUMNAS_GRILLA).in("id", ids);
   if (e2) throw new Error(e2.message);
-  const porId = new Map(((data ?? []) as Publicacion[]).map((p) => [p.id, p]));
+  const porId = new Map(((data ?? []) as unknown as Publicacion[]).map((p) => [p.id, p]));
   return ids.map((id) => porId.get(id)).filter((p): p is Publicacion => Boolean(p));
 }
 

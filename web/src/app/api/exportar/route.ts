@@ -13,8 +13,8 @@ export async function GET(req: Request) {
 
   const [formatos, referentes] = await Promise.all([listarFormatos(), listarReferentes()]);
   let pubs: Publicacion[];
-  if (vista === "ideas") pubs = await listarIdeas();
-  else pubs = await listarPublicaciones(leerFiltros(sp, vista === "reel" || vista === "carrusel" ? vista : "todos"), 3000);
+  if (vista === "ideas") pubs = await listarIdeas("", true);
+  else pubs = await listarPublicaciones(leerFiltros(sp, vista === "reel" || vista === "carrusel" ? vista : "todos"), 3000, true);
 
   const usuario = new Map(referentes.map((r) => [r.id, r.ig_username]));
   const formato = new Map(formatos.map((f) => [f.id, f.nombre]));
