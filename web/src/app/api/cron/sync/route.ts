@@ -15,7 +15,7 @@ export async function GET(req: Request) {
   }
   const resultado: Record<string, unknown> = {};
   try {
-    resultado.referentes = await iniciarSincronizacion(opcionesDeHoy(await leerSyncDiaria()));
+    resultado.referentes = await iniciarSincronizacion({ ...opcionesDeHoy(await leerSyncDiaria()), origen: "auto" });
   } catch (e) {
     resultado.errorReferentes = (e as Error).message;
   }

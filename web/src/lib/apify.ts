@@ -32,7 +32,7 @@ async function apify(path: string, init?: RequestInit) {
 }
 
 // Arranca una corrida en Apify. Cuando termina, Apify avisa a /api/apify/webhook y ahí guardamos los datos.
-async function arrancar(actor: string, input: unknown, tipo: TipoCorrida, etiqueta: string, esperado: number | null = null) {
+async function arrancar(actor: string, input: unknown, tipo: TipoCorrida, etiqueta: string, esperado: number | null = null, origen: "auto" | "manual" = "manual") {
   const base = urlPublica();
   if (!base) throw new Error("La sincronización necesita la web publicada (falta APP_URL)");
   const destino = `${base}/api/apify/webhook?tipo=${tipo}&token=${encodeURIComponent(process.env.CRON_SECRET ?? "")}`;
@@ -47,7 +47,7 @@ async function arrancar(actor: string, input: unknown, tipo: TipoCorrida, etique
   if (r.data?.id) {
     await db()
       .from("sincronizaciones")
-      .insert({ run_id: r.data.id, dataset_id: r.data.defaultDatasetId ?? null, tipo, etiqueta, esperado })
+      .insert({ run_id: r.data.id, dataset_id: r.data.defaultDatasetId ?? null, tipo, etiqueta, esperado, origen })
       .then(() => undefined, () => undefined);
   }
 }
@@ -114,6 +114,7 @@ export type OpcionesSync = {
   dias: number; // cuánto hacia atrás en el feed (0 = sin límite)
   maximo: number; // tope técnico por cuenta (la app trae todo el período)
   frecuencia?: "nunca" | "semanal" | "diaria"; // solo para la automática: reels y carruseles
+  origen?: "auto" | "manual"; // "auto" = la corrió el cron diario
 };
 
 export const SIN_TOPE = 500;
@@ -158,7 +159,7 @@ export async function iniciarSincronizacion(o: OpcionesSync): Promise<string> {
 
   const tareas: Promise<unknown>[] = [];
   if (conFeed.length) {
-    tareas.push(arrancar(ACTOR_POSTS, { directUrls: conFeed.map((r) => url(r.ig_username)), resultsType: "details", resultsLimit: 1 }, "detalles", "Perfiles"));
+    tareas.push(arrancar(ACTOR_POSTS, { directUrls: conFeed.map((r) => url(r.ig_username)), resultsType: "details", resultsLimit: 1 }, "detalles", "Perfiles", null, o.origen));
     tareas.push(
       arrancar(
         ACTOR_POSTS,
@@ -172,6 +173,7 @@ export async function iniciarSincronizacion(o: OpcionesSync): Promise<string> {
         "posts",
         `Reels y carruseles de ${nombres(conFeed)} · ${periodo}`,
         conFeed.length * maximo,
+        o.origen,
       ),
     );
   }
@@ -182,6 +184,8 @@ export async function iniciarSincronizacion(o: OpcionesSync): Promise<string> {
         { usernames: conHistorias.map((r) => r.ig_username), includeStories: true, includeHighlights: false },
         "historias",
         `Historias de ${nombres(conHistorias)}`,
+        null,
+        o.origen,
       ),
     );
   }
@@ -467,3 +471,56 @@ export async function procesarTranscripciones(items: Record<string, unknown>[]):
   }
   return guardadas;
 }
+
+// Historial de la sincronización automática (para ver qué trajo cada mañana y de qué cuentas).
+export type CorridaAutomatica = {
+  dia: string; // fecha de la corrida (ISO)
+  historias: { estado: string; nuevas: number | null; porCuenta: { usuario: string; n: number }[]; sinNuevas: string[] } | null;
+  feed: { estado: string; guardados: number | null; etiqueta: string } | null;
+};
+
+export async function historialAutomatico(dias = 7): Promise<CorridaAutomatica[]> {
+  const desde = new Date(Date.now() - dias * 86_400_000).toISOString();
+  const [{ data: corridas }, { data: hist }, { data: refs }] = await Promise.all([
+    db()
+      .from("sincronizaciones")
+      .select("tipo, etiqueta, estado, guardados, created_at, terminado_at")
+      .eq("origen", "auto")
+      .in("tipo", ["historias", "posts"])
+      .gte("created_at", desde)
+      .order("created_at", { ascending: false }),
+    db().from("historias").select("referente_id, created_at").gte("created_at", desde).limit(5000),
+    db().from("referentes").select("id, ig_username, historias_activo"),
+  ]);
+  const usuario = new Map((refs ?? []).map((r) => [r.id as string, r.ig_username as string]));
+  const conHistorias = (refs ?? []).filter((r) => r.historias_activo).map((r) => r.ig_username as string);
+  const porDia = new Map<string, CorridaAutomatica>();
+  for (const c of (corridas ?? []) as { tipo: string; etiqueta: string; estado: string; guardados: number | null; created_at: string; terminado_at: string | null }[]) {
+    const clave = new Date(c.created_at).toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" });
+    const fila = porDia.get(clave) ?? { dia: c.created_at, historias: null, feed: null };
+    if (c.tipo === "historias" && !fila.historias) {
+      // Las historias guardadas mientras corría esa sincronización (hasta 2 minutos después de terminar).
+      const ini = new Date(c.created_at).getTime();
+      const fin = (c.terminado_at ? new Date(c.terminado_at).getTime() : Date.now()) + 120_000;
+      const cuenta = new Map<string, number>();
+      for (const h of (hist ?? []) as { referente_id: string; created_at: string }[]) {
+        const t = new Date(h.created_at).getTime();
+        if (t >= ini && t <= fin) {
+          const u = usuario.get(h.referente_id) ?? "?";
+          cuenta.set(u, (cuenta.get(u) ?? 0) + 1);
+        }
+      }
+      fila.historias = {
+        estado: c.estado,
+        nuevas: c.guardados,
+        porCuenta: [...cuenta.entries()].map(([u, n]) => ({ usuario: u, n })).sort((a, b) => b.n - a.n),
+        sinNuevas: c.estado === "listo" ? conHistorias.filter((u) => !cuenta.has(u)) : [],
+      };
+    } else if (c.tipo === "posts" && !fila.feed) {
+      fila.feed = { estado: c.estado, guardados: c.guardados, etiqueta: c.etiqueta };
+    }
+    porDia.set(clave, fila);
+  }
+  return [...porDia.values()];
+}
+

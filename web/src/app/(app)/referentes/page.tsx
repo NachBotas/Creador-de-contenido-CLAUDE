@@ -1,5 +1,6 @@
 import { agregarFormato, agregarReferente, completarPortadasAccion, guardarAjusteSync, sincronizar } from "@/app/acciones";
-import { leerSyncDiaria, pendientesDePortada } from "@/lib/apify";
+import { historialAutomatico, leerSyncDiaria, pendientesDePortada } from "@/lib/apify";
+import HistorialAutomatico from "@/components/HistorialAutomatico";
 import FormSync from "@/components/FormSync";
 import ProgresoSync from "@/components/ProgresoSync";
 import { conteosPorReferente, listarCarpetas, listarFormatos, listarReferentes, ritmoReferentes } from "@/lib/datos";
@@ -15,7 +16,7 @@ export const metadata = { title: "Referentes · Radar de contenido" };
 
 export default async function Referentes({ searchParams }: { searchParams: Promise<{ msg?: string; error?: string; sync?: string }> }) {
   const { msg, error, sync } = await searchParams;
-  const [referentes, formatos, conteos, diaria, sinPortada, ritmo, carpetas] = await Promise.all([listarReferentes(), listarFormatos(), conteosPorReferente(), leerSyncDiaria(), pendientesDePortada(), ritmoReferentes(), listarCarpetas()]);
+  const [referentes, formatos, conteos, diaria, sinPortada, ritmo, carpetas, corridas] = await Promise.all([listarReferentes(), listarFormatos(), conteosPorReferente(), leerSyncDiaria(), pendientesDePortada(), ritmoReferentes(), listarCarpetas(), historialAutomatico(7)]);
   const refsSync = referentes.map((r) => ({ id: r.id, usuario: r.ig_username, contenido: r.contenido_activo, historias: r.historias_activo, ritmo: ritmo.get(r.id) ?? 0 }));
 
   return (
@@ -115,6 +116,7 @@ export default async function Referentes({ searchParams }: { searchParams: Promi
               <p className="text-sm text-suave">Corre sola todos los días a las 6 de la mañana. Elegí qué traer y de qué cuentas.</p>
             </div>
             <FormSync accion={guardarAjusteSync} referentes={refsSync} modo="diaria" inicial={diaria} />
+            <HistorialAutomatico corridas={corridas} frecuencia={diaria.frecuencia ?? "semanal"} historias={diaria.historias} />
           </section>
         </div>
       )}
