@@ -57,8 +57,16 @@ export default function GrillaHistoriasCliente({ tarjetas }: { tarjetas: Tarjeta
                       ) : (
                         <div className="grid size-full place-items-center px-2 text-center text-[11px] text-tenue">Descargadas y borradas de la nube</div>
                       )}
-                      <span className="absolute bottom-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-white">
-                        {t.archivos.length}
+                      {/* Rayitas arriba como en Instagram: una por historia */}
+                      {t.archivos.length > 1 && (
+                        <div aria-hidden="true" className="absolute inset-x-1.5 top-1 flex gap-0.5">
+                          {t.archivos.slice(0, 20).map((a) => (
+                            <span key={a.id} className="h-0.5 flex-1 rounded-full bg-white/70" />
+                          ))}
+                        </div>
+                      )}
+                      <span className="absolute bottom-2 left-2 rounded-md bg-black/75 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-white">
+                        {t.archivos.length} {t.archivos.length === 1 ? "historia" : "historias"}
                         {borradas ? ` · ${borradas} borradas` : ""}
                       </span>
                       {t.activa && <span className="absolute right-2 top-2 rounded-md bg-acento px-1.5 py-0.5 text-[10px] font-semibold text-black">Activa</span>}
