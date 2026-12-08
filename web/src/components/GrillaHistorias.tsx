@@ -35,6 +35,16 @@ export default function GrillaHistorias({ secuencias, refPorId }: { secuencias: 
       foto: r?.foto_url ?? null,
       portada,
       activa: s.activa,
+      cuadros: s.historias.map((h) => {
+        const esVideo = h.tipo_media === "video";
+        return {
+          id: h.id,
+          imagen: h.miniatura_url,
+          video: esVideo && h.media_url && h.media_url !== h.miniatura_url ? h.media_url : null,
+          hora: new Date(h.fecha_publicacion).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "America/Argentina/Buenos_Aires" }),
+          borrada: h.archivos_borrados,
+        };
+      }),
       archivos: s.historias.map((h) => ({
         id: h.id,
         url: h.media_url ?? h.miniatura_url,
