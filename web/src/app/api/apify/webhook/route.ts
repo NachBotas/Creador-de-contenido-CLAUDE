@@ -31,7 +31,8 @@ export async function POST(req: Request) {
     const items = await itemsDelDataset(datasetId);
     let guardados = 0;
     if (tipo === "detalles") await procesarDetalles(items);
-    else if (tipo === "posts") guardados = await procesarPosts(items);
+    else if (tipo === "posts" || tipo === "reels") guardados = await procesarPosts(items);
+    else if (tipo === "feed") guardados = await procesarPosts(items, true);
     else if (tipo === "historias") {
       guardados = await procesarHistorias(items);
       await subirHistoriasPendientes(150_000).catch(() => undefined);
@@ -39,7 +40,7 @@ export async function POST(req: Request) {
     else if (tipo === "transcripciones") guardados = await procesarTranscripciones(items);
     else return NextResponse.json({ error: "Tipo desconocido" }, { status: 400 });
     // Recalcular outlier y ganadores con los números nuevos
-    if (tipo === "posts" || tipo === "detalles") await db().rpc("recalcular_scores").then(() => undefined, () => undefined);
+    if (tipo === "posts" || tipo === "feed" || tipo === "reels" || tipo === "detalles") await db().rpc("recalcular_scores").then(() => undefined, () => undefined);
     await marcar({ estado: "listo", guardados: tipo === "detalles" ? items.length : guardados, terminado_at: new Date().toISOString() });
     revalidatePath("/", "layout");
     return NextResponse.json({ ok: true, tipo, guardados });

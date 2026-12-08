@@ -5,9 +5,12 @@ import { detectarCta, detectarPalabraClave } from "./cta";
 
 // Scrapers de Apify que usamos (probados).
 export const ACTOR_POSTS = "apify~instagram-scraper";
+// La pestaña Reels de cada perfil: trae también los reels que no se comparten en el feed.
+export const ACTOR_REELS = "apify~instagram-reel-scraper";
 export const ACTOR_HISTORIAS = "goat255~instagram-stories-highlights-scraper";
 
-export type TipoCorrida = "detalles" | "posts" | "historias" | "transcripciones";
+// "feed" = carruseles e imágenes del feed; "reels" = pestaña Reels; "posts" = publicaciones sueltas (portadas).
+export type TipoCorrida = "detalles" | "posts" | "feed" | "reels" | "historias" | "transcripciones";
 
 function tokenApify(): string {
   const t = process.env.APIFY_TOKEN;
@@ -160,18 +163,25 @@ export async function iniciarSincronizacion(o: OpcionesSync): Promise<string> {
   const tareas: Promise<unknown>[] = [];
   if (conFeed.length) {
     tareas.push(arrancar(ACTOR_POSTS, { directUrls: conFeed.map((r) => url(r.ig_username)), resultsType: "details", resultsLimit: 1 }, "detalles", "Perfiles", null, o.origen));
+    const desde = o.dias > 0 ? { onlyPostsNewerThan: `${Math.round(o.dias)} days` } : {};
+    // Feed: solo carruseles e imágenes (los videos del feed se descartan al guardar; los trae la pestaña Reels).
     tareas.push(
       arrancar(
         ACTOR_POSTS,
-        {
-          directUrls: conFeed.map((r) => url(r.ig_username)),
-          resultsType: "posts",
-          resultsLimit: maximo,
-          addParentData: false,
-          ...(o.dias > 0 ? { onlyPostsNewerThan: `${Math.round(o.dias)} days` } : {}),
-        },
-        "posts",
-        `Reels y carruseles de ${nombres(conFeed)} · ${periodo}`,
+        { directUrls: conFeed.map((r) => url(r.ig_username)), resultsType: "posts", resultsLimit: maximo, addParentData: false, ...desde },
+        "feed",
+        `Carruseles e imágenes de ${nombres(conFeed)} · ${periodo}`,
+        conFeed.length * maximo,
+        o.origen,
+      ),
+    );
+    // Pestaña Reels: todos los reels, aunque la cuenta no los suba al feed.
+    tareas.push(
+      arrancar(
+        ACTOR_REELS,
+        { username: conFeed.map((r) => r.ig_username), resultsLimit: maximo, ...desde },
+        "reels",
+        `Reels de ${nombres(conFeed)} · ${periodo}`,
         conFeed.length * maximo,
         o.origen,
       ),
@@ -270,9 +280,11 @@ export async function procesarDetalles(items: Record<string, unknown>[]) {
   });
 }
 
-export async function procesarPosts(items: Record<string, unknown>[]) {
+export async function procesarPosts(items: Record<string, unknown>[], sinVideos = false) {
   const refs = await mapaReferentes();
-  const validos = items.filter((it) => it.shortCode && refs.has(String(it.ownerUsername ?? "").toLowerCase()));
+  const validos = items.filter(
+    (it) => it.shortCode && refs.has(String(it.ownerUsername ?? "").toLowerCase()) && !(sinVideos && it.type === "Video"),
+  );
   if (!validos.length) return 0;
 
   // No volvemos a bajar miniaturas que ya tenemos guardadas.
@@ -476,7 +488,8 @@ export async function procesarTranscripciones(items: Record<string, unknown>[]):
 export type CorridaAutomatica = {
   dia: string; // fecha de la corrida (ISO)
   historias: { estado: string; nuevas: number | null; porCuenta: { usuario: string; n: number }[]; sinNuevas: string[] } | null;
-  feed: { estado: string; guardados: number | null; etiqueta: string } | null;
+  feed: { estado: string; guardados: number | null; etiqueta: string } | null; // carruseles e imágenes (o todo, en corridas viejas)
+  reels: { estado: string; guardados: number | null; etiqueta: string } | null;
 };
 
 export async function historialAutomatico(dias = 7): Promise<CorridaAutomatica[]> {
@@ -486,7 +499,7 @@ export async function historialAutomatico(dias = 7): Promise<CorridaAutomatica[]
       .from("sincronizaciones")
       .select("tipo, etiqueta, estado, guardados, created_at, terminado_at")
       .eq("origen", "auto")
-      .in("tipo", ["historias", "posts"])
+      .in("tipo", ["historias", "posts", "feed", "reels"])
       .gte("created_at", desde)
       .order("created_at", { ascending: false }),
     db().from("historias").select("referente_id, created_at").gte("created_at", desde).limit(5000),
@@ -497,7 +510,7 @@ export async function historialAutomatico(dias = 7): Promise<CorridaAutomatica[]
   const porDia = new Map<string, CorridaAutomatica>();
   for (const c of (corridas ?? []) as { tipo: string; etiqueta: string; estado: string; guardados: number | null; created_at: string; terminado_at: string | null }[]) {
     const clave = new Date(c.created_at).toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" });
-    const fila = porDia.get(clave) ?? { dia: c.created_at, historias: null, feed: null };
+    const fila = porDia.get(clave) ?? { dia: c.created_at, historias: null, feed: null, reels: null };
     if (c.tipo === "historias" && !fila.historias) {
       // Las historias guardadas mientras corría esa sincronización (hasta 2 minutos después de terminar).
       const ini = new Date(c.created_at).getTime();
@@ -516,8 +529,10 @@ export async function historialAutomatico(dias = 7): Promise<CorridaAutomatica[]
         porCuenta: [...cuenta.entries()].map(([u, n]) => ({ usuario: u, n })).sort((a, b) => b.n - a.n),
         sinNuevas: c.estado === "listo" ? conHistorias.filter((u) => !cuenta.has(u)) : [],
       };
-    } else if (c.tipo === "posts" && !fila.feed) {
+    } else if ((c.tipo === "posts" || c.tipo === "feed") && !fila.feed) {
       fila.feed = { estado: c.estado, guardados: c.guardados, etiqueta: c.etiqueta };
+    } else if (c.tipo === "reels" && !fila.reels) {
+      fila.reels = { estado: c.estado, guardados: c.guardados, etiqueta: c.etiqueta };
     }
     porDia.set(clave, fila);
   }

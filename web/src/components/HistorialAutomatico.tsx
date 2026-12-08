@@ -56,16 +56,23 @@ export default function HistorialAutomatico({ corridas, frecuencia, historias }:
                   )}
                 </p>
               )}
-              {c.feed && (
-                <p className="mt-1 text-suave">
-                  {c.feed.estado === "error" ? (
-                    <span className="text-peligro">Reels y carruseles: falló</span>
-                  ) : (
-                    <span className="text-texto">Reels y carruseles: {c.feed.estado === "listo" ? `${c.feed.guardados ?? 0} actualizados` : "en curso…"}</span>
-                  )}
-                  <span className="text-xs text-tenue"> ({c.feed.etiqueta.replace(/^Reels y carruseles de /, "")})</span>
-                </p>
-              )}
+              {[
+                c.feed && { ...c.feed, nombre: c.feed.etiqueta.startsWith("Reels y carruseles") ? "Reels y carruseles" : "Carruseles e imágenes" },
+                c.reels && { ...c.reels, nombre: "Reels" },
+              ]
+                .filter((x): x is NonNullable<typeof x> => Boolean(x))
+                .map((x) => (
+                  <p key={x.nombre} className="mt-1 text-suave">
+                    {x.estado === "error" ? (
+                      <span className="text-peligro">{x.nombre}: falló</span>
+                    ) : (
+                      <span className="text-texto">
+                        {x.nombre}: {x.estado === "listo" ? `${x.guardados ?? 0} actualizados` : "en curso…"}
+                      </span>
+                    )}
+                    <span className="text-xs text-tenue"> ({x.etiqueta.replace(/^(Reels y carruseles|Carruseles e imágenes|Reels) de /, "")})</span>
+                  </p>
+                ))}
             </li>
           ))}
         </ul>

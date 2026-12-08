@@ -4,6 +4,7 @@ import { useState } from "react";
 
 const PRECIO_POST = 0.0027; // por publicación (Apify)
 const PRECIO_PERFIL = 0.0027;
+const PRECIO_REEL = 0.0026; // pestaña Reels (actor aparte; los reels del feed se pagan en las dos corridas)
 const HISTORIAS_X_CUENTA = 8; // promedio estimado por día
 const PRECIO_HISTORIA = 0.0017;
 
@@ -61,7 +62,7 @@ export default function FormSync({
   const conHist = historias ? (modo === "ahora" ? idsAhora : idsHist) : new Set<string>();
   const diasFeed = modo === "ahora" ? dias : frecuencia === "semanal" ? 7 : 2;
   const postsEstimados = referentes.filter((r) => conFeed.has(r.id)).reduce((s, r) => s + Math.max(r.ritmo, 0.5) * diasFeed, 0);
-  const costoFeed = postsEstimados * PRECIO_POST + conFeed.size * PRECIO_PERFIL;
+  const costoFeed = conFeed.size ? postsEstimados * (PRECIO_POST + PRECIO_REEL) + conFeed.size * PRECIO_PERFIL + 0.001 : 0;
   const costoHist = conHist.size * HISTORIAS_X_CUENTA * PRECIO_HISTORIA;
   const usd = (n: number) => `US$ ${n < 0.1 ? n.toFixed(3) : n.toFixed(2)}`;
   const costoMes =
