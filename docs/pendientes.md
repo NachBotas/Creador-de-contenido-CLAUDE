@@ -14,13 +14,21 @@
 - **A futuro:** conectar la app de alumnos del socio (otro Vercel) para marcar los cierres solos,
   cruzando por @ de Instagram, email o teléfono.
 
-## Audio de los reels con música de Instagram
-- **Estado:** en pausa. Algunos reels se ven sin sonido porque Instagram guarda la música aparte del video.
-- **Qué haría falta:** traer también la pista de audio con Apify y reproducirla sincronizada con el video
-  (y unirlas al descargar).
-
 ## Pestaña Reels de @tino.mossu
 - **Estado:** en pausa, falta confirmar qué se quiere ver ahí.
+
+## Plataforma para alumnos (multiusuario)
+- **Estado:** en pausa, falta decidir si se arranca.
+- **Idea:** la herramienta gratis para alumnos, con invitación por link. Cada alumno conecta su propio
+  Supabase (la app crea el proyecto, las tablas y el almacenamiento con OAuth de Supabase) y su token
+  de Apify, así no comparte el espacio ni gasta los créditos del dueño. Panel de administrador para ver
+  a los alumnos y actualizaciones centralizadas.
+- **Primer paso pendiente:** registrar la app OAuth en Supabase (nombre "Radar de contenido", callback
+  `/api/supabase/callback`, permisos de organizaciones, proyectos, base de datos, secretos y storage) y
+  cargar `SUPABASE_OAUTH_CLIENT_ID` y `SUPABASE_OAUTH_CLIENT_SECRET` en Vercel.
+
+## Investigación de referentes
+- Dropshipping y ebooks de Brasil: faltan cuentas buenas confirmadas (ver `docs/investigacion/`).
 
 ## Descartado por ahora (código guardado, sin usar)
 - **Google Drive para historias** (`web/src/lib/drive.ts`, `docs/guia-google-drive.md`): se sacó de la pantalla.
