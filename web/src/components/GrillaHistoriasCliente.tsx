@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BarraHistorias, Casilla, type ArchivoHistoria } from "./DescargaHistorias";
+import PanelHistorias from "./PanelHistorias";
 import VisorHistorias, { type HistoriaVisor } from "./VisorHistorias";
 
 const CLAVE_VISTA = "radar:vista_historias";
@@ -26,6 +27,8 @@ export default function GrillaHistoriasCliente({ tarjetas }: { tarjetas: Tarjeta
   // Historia abierta en el visor flotante: índice de la tarjeta (cuenta y día) y de la historia.
   // No se navega a otra página, así al cerrar quedás en el mismo lugar y con los mismos filtros.
   const [abierta, setAbierta] = useState<{ k: number; i: number } | null>(null);
+  // Ventana flotante con todas las historias de una cuenta a la vez (índice de la tarjeta).
+  const [panel, setPanel] = useState<number | null>(null);
   useEffect(() => {
     try {
       if (localStorage.getItem(CLAVE_VISTA) === "secuencia") setVista("secuencia");
@@ -52,6 +55,10 @@ export default function GrillaHistoriasCliente({ tarjetas }: { tarjetas: Tarjeta
 
   const indiceDe = useMemo(() => new Map(tarjetas.map((t, k) => [t.clave, k])), [tarjetas]);
   const abrir = (t: TarjetaSecuencia, i = 0) => setAbierta({ k: indiceDe.get(t.clave) ?? 0, i });
+  const abrirPanel = (t: TarjetaSecuencia) => setPanel(indiceDe.get(t.clave) ?? 0);
+  const cerrarPanel = useCallback(() => setPanel(null), []);
+  const panelAnterior = useCallback(() => setPanel((k) => (k === null || k === 0 ? k : k - 1)), []);
+  const panelSiguiente = useCallback(() => setPanel((k) => (k === null || k + 1 >= tarjetas.length ? k : k + 1)), [tarjetas.length]);
   const actual = abierta ? tarjetas[abierta.k] : null;
   const siguienteCuenta = useCallback(() => {
     if (!abierta || abierta.k + 1 >= tarjetas.length) return false;
@@ -121,8 +128,8 @@ export default function GrillaHistoriasCliente({ tarjetas }: { tarjetas: Tarjeta
                           {marcada ? "Quitar selección" : "Seleccionar todas"}
                         </button>
                       )}
-                      <button type="button" onClick={() => abrir(t)} className="text-suave hover:text-texto">
-                        Ver →
+                      <button type="button" onClick={() => abrirPanel(t)} className="text-suave hover:text-texto">
+                        Ver todas →
                       </button>
                     </span>
                   </div>
@@ -157,13 +164,24 @@ export default function GrillaHistoriasCliente({ tarjetas }: { tarjetas: Tarjeta
             })}
           </section>
         ))}
+      {panel !== null && tarjetas[panel] && (
+        <PanelHistorias
+          titulo={`@${tarjetas[panel].usuario} · ${tarjetas[panel].diaTexto}`}
+          foto={tarjetas[panel].foto}
+          cuadros={tarjetas[panel].cuadros}
+          onCerrar={abierta ? () => {} : cerrarPanel}
+          onAnterior={abierta || panel === 0 ? null : panelAnterior}
+          onSiguiente={abierta || panel + 1 >= tarjetas.length ? null : panelSiguiente}
+          onAmpliar={(i) => setAbierta({ k: panel, i })}
+        />
+      )}
       <VisorHistorias
         usuario={actual ? `${actual.usuario} · ${actual.diaTexto}` : ""}
         historias={actual?.cuadros ?? []}
         indice={abierta ? abierta.i : null}
         setIndice={(i) => setAbierta((a) => (a && i !== null ? { k: a.k, i } : null))}
-        siguienteCuenta={siguienteCuenta}
-        anteriorCuenta={anteriorCuenta}
+        siguienteCuenta={panel === null ? siguienteCuenta : undefined}
+        anteriorCuenta={panel === null ? anteriorCuenta : undefined}
       />
       {vista === "apiladas" && porDia.map(([dia, lista]) => (
         <section key={dia} className="flex flex-col gap-3">
@@ -178,7 +196,7 @@ export default function GrillaHistoriasCliente({ tarjetas }: { tarjetas: Tarjeta
               return (
                 <div key={t.clave} className={`group relative overflow-hidden rounded-xl border bg-panel transition ${marcada ? "border-acento" : "border-borde hover:border-suave/40"}`}>
                   {ids.length > 0 && <Casilla marcada={marcada} onChange={() => alternar(t)} etiqueta={`Seleccionar historias de @${t.usuario}`} />}
-                  <button type="button" onClick={() => abrir(t)} aria-label={`Ver historias de @${t.usuario}`} className="block w-full text-left">
+                  <button type="button" onClick={() => abrirPanel(t)} aria-label={`Ver historias de @${t.usuario}`} className="block w-full text-left">
                     <div className="relative aspect-[9/16] bg-black">
                       {t.portada ? (
                         // eslint-disable-next-line @next/next/no-img-element

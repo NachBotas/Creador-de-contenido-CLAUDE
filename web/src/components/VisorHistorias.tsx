@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
+import { useBloquearScroll } from "@/lib/bloquearScroll";
 
 export type HistoriaVisor = { id: string; video: string | null; imagen: string | null; hora: string; borrada: boolean };
 
@@ -41,6 +42,7 @@ export default function VisorHistorias({
     [indice, total, setIndice, siguienteCuenta, anteriorCuenta],
   );
 
+  useBloquearScroll(indice !== null);
   useEffect(() => {
     if (indice === null) return;
     const onKey = (e: KeyboardEvent) => {
@@ -49,11 +51,8 @@ export default function VisorHistorias({
       if (e.key === "ArrowLeft") ir(-1);
     };
     document.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
     };
   }, [indice, ir, setIndice]);
 
