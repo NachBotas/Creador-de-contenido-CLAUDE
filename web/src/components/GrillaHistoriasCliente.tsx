@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { BarraHistorias, Casilla, type ArchivoHistoria } from "./DescargaHistorias";
 import VisorHistorias, { type HistoriaVisor } from "./VisorHistorias";
 
@@ -24,7 +23,9 @@ export default function GrillaHistoriasCliente({ tarjetas }: { tarjetas: Tarjeta
   const [elegidas, setElegidas] = useState<Set<string>>(new Set());
   // "apiladas": una tarjeta por cuenta · "secuencia": todas las historias de cada cuenta en fila
   const [vista, setVista] = useState<"apiladas" | "secuencia">("apiladas");
-  const [abierta, setAbierta] = useState<{ t: TarjetaSecuencia; i: number } | null>(null);
+  // Historia abierta en el visor flotante: índice de la tarjeta (cuenta y día) y de la historia.
+  // No se navega a otra página, así al cerrar quedás en el mismo lugar y con los mismos filtros.
+  const [abierta, setAbierta] = useState<{ k: number; i: number } | null>(null);
   useEffect(() => {
     try {
       if (localStorage.getItem(CLAVE_VISTA) === "secuencia") setVista("secuencia");
@@ -48,6 +49,20 @@ export default function GrillaHistoriasCliente({ tarjetas }: { tarjetas: Tarjeta
     for (const t of tarjetas) m.set(t.dia, [...(m.get(t.dia) ?? []), t]);
     return [...m.entries()];
   }, [tarjetas]);
+
+  const indiceDe = useMemo(() => new Map(tarjetas.map((t, k) => [t.clave, k])), [tarjetas]);
+  const abrir = (t: TarjetaSecuencia, i = 0) => setAbierta({ k: indiceDe.get(t.clave) ?? 0, i });
+  const actual = abierta ? tarjetas[abierta.k] : null;
+  const siguienteCuenta = useCallback(() => {
+    if (!abierta || abierta.k + 1 >= tarjetas.length) return false;
+    setAbierta({ k: abierta.k + 1, i: 0 });
+    return true;
+  }, [abierta, tarjetas.length]);
+  const anteriorCuenta = useCallback(() => {
+    if (!abierta || abierta.k === 0) return false;
+    setAbierta({ k: abierta.k - 1, i: Math.max(tarjetas[abierta.k - 1].cuadros.length - 1, 0) });
+    return true;
+  }, [abierta, tarjetas]);
 
   const alternar = (t: TarjetaSecuencia) => {
     const ids = t.archivos.filter((a) => !a.borrada && a.url).map((a) => a.id);
@@ -106,9 +121,9 @@ export default function GrillaHistoriasCliente({ tarjetas }: { tarjetas: Tarjeta
                           {marcada ? "Quitar selección" : "Seleccionar todas"}
                         </button>
                       )}
-                      <Link href={t.href} prefetch={false} className="text-suave hover:text-texto">
-                        Abrir →
-                      </Link>
+                      <button type="button" onClick={() => abrir(t)} className="text-suave hover:text-texto">
+                        Ver →
+                      </button>
                     </span>
                   </div>
                   <ol className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" aria-label={`Historias de @${t.usuario}`}>
@@ -116,7 +131,7 @@ export default function GrillaHistoriasCliente({ tarjetas }: { tarjetas: Tarjeta
                       <li key={c.id} className="w-36 shrink-0 sm:w-40">
                         <div className={`relative overflow-hidden rounded-lg border bg-black ${elegidas.has(c.id) ? "border-acento" : "border-borde"}`}>
                           {!c.borrada && <Casilla marcada={elegidas.has(c.id)} onChange={() => alternarUna(c.id)} etiqueta={`Seleccionar historia ${i + 1} de @${t.usuario}`} />}
-                          <button type="button" onClick={() => setAbierta({ t, i })} aria-label={`Ver historia ${i + 1} de @${t.usuario}`} className="group block w-full">
+                          <button type="button" onClick={() => abrir(t, i)} aria-label={`Ver historia ${i + 1} de @${t.usuario}`} className="group block w-full">
                             {c.borrada || !c.imagen ? (
                               <div className="grid aspect-[9/16] w-full place-items-center px-2 text-center text-[11px] text-tenue">Descargada y borrada de la nube</div>
                             ) : (
@@ -143,10 +158,12 @@ export default function GrillaHistoriasCliente({ tarjetas }: { tarjetas: Tarjeta
           </section>
         ))}
       <VisorHistorias
-        usuario={abierta?.t.usuario ?? ""}
-        historias={abierta?.t.cuadros ?? []}
+        usuario={actual ? `${actual.usuario} · ${actual.diaTexto}` : ""}
+        historias={actual?.cuadros ?? []}
         indice={abierta ? abierta.i : null}
-        setIndice={(i) => setAbierta((a) => (a && i !== null ? { t: a.t, i } : null))}
+        setIndice={(i) => setAbierta((a) => (a && i !== null ? { k: a.k, i } : null))}
+        siguienteCuenta={siguienteCuenta}
+        anteriorCuenta={anteriorCuenta}
       />
       {vista === "apiladas" && porDia.map(([dia, lista]) => (
         <section key={dia} className="flex flex-col gap-3">
@@ -161,7 +178,7 @@ export default function GrillaHistoriasCliente({ tarjetas }: { tarjetas: Tarjeta
               return (
                 <div key={t.clave} className={`group relative overflow-hidden rounded-xl border bg-panel transition ${marcada ? "border-acento" : "border-borde hover:border-suave/40"}`}>
                   {ids.length > 0 && <Casilla marcada={marcada} onChange={() => alternar(t)} etiqueta={`Seleccionar historias de @${t.usuario}`} />}
-                  <Link href={t.href} prefetch={false} className="block">
+                  <button type="button" onClick={() => abrir(t)} aria-label={`Ver historias de @${t.usuario}`} className="block w-full text-left">
                     <div className="relative aspect-[9/16] bg-black">
                       {t.portada ? (
                         // eslint-disable-next-line @next/next/no-img-element
@@ -190,7 +207,7 @@ export default function GrillaHistoriasCliente({ tarjetas }: { tarjetas: Tarjeta
                       )}
                       <span className="truncate">@{t.usuario}</span>
                     </div>
-                  </Link>
+                  </button>
                 </div>
               );
             })}

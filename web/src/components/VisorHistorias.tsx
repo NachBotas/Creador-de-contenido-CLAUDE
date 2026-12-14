@@ -10,11 +10,16 @@ export default function VisorHistorias({
   indice,
   setIndice,
   usuario,
+  siguienteCuenta,
+  anteriorCuenta,
 }: {
   historias: HistoriaVisor[];
   indice: number | null;
   setIndice: (i: number | null) => void;
   usuario: string;
+  // Si están, al terminar (o retroceder desde la primera) pasa a la cuenta de al lado, como en Instagram.
+  siguienteCuenta?: () => boolean;
+  anteriorCuenta?: () => boolean;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -25,11 +30,15 @@ export default function VisorHistorias({
     (delta: number) => {
       if (indice === null) return;
       const n = indice + delta;
-      if (n < 0) return;
-      if (n >= total) setIndice(null);
-      else setIndice(n);
+      if (n < 0) {
+        anteriorCuenta?.();
+        return;
+      }
+      if (n >= total) {
+        if (!siguienteCuenta?.()) setIndice(null);
+      } else setIndice(n);
     },
-    [indice, total, setIndice],
+    [indice, total, setIndice, siguienteCuenta, anteriorCuenta],
   );
 
   useEffect(() => {
@@ -104,7 +113,7 @@ export default function VisorHistorias({
       <button
         type="button"
         onClick={() => ir(-1)}
-        disabled={indice === 0}
+        disabled={indice === 0 && !anteriorCuenta}
         aria-label="Historia anterior"
         className="absolute left-3 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-2xl text-white hover:bg-white/20 disabled:opacity-20 sm:left-8"
       >
