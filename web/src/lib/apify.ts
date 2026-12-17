@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "./supabase";
 import { copiarImagen, copiarVideo, esPropia } from "./almacen";
+import { pedirApify } from "./apifyCuentas";
 import { detectarCta, detectarPalabraClave } from "./cta";
 
 // Scrapers de Apify que usamos (probados).
@@ -12,11 +13,6 @@ export const ACTOR_HISTORIAS = "goat255~instagram-stories-highlights-scraper";
 // "feed" = carruseles e imágenes del feed; "reels" = pestaña Reels; "posts" = publicaciones sueltas (portadas).
 export type TipoCorrida = "detalles" | "posts" | "feed" | "reels" | "historias" | "transcripciones";
 
-function tokenApify(): string {
-  const t = process.env.APIFY_TOKEN;
-  if (!t) throw new Error("Falta APIFY_TOKEN en la configuración");
-  return t;
-}
 
 export function urlPublica(): string | null {
   if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, "");
@@ -24,12 +20,9 @@ export function urlPublica(): string | null {
   return null;
 }
 
+// Arrancar una corrida (POST a /acts/…) gasta crédito: usa la cuenta de Apify con más saldo.
 async function apify(path: string, init?: RequestInit) {
-  const res = await fetch(`https://api.apify.com/v2${path}`, {
-    ...init,
-    headers: { Authorization: `Bearer ${tokenApify()}`, "Content-Type": "application/json", ...(init?.headers ?? {}) },
-    cache: "no-store",
-  });
+  const res = await pedirApify(path, init, init?.method === "POST" && path.startsWith("/acts/"));
   if (!res.ok) throw new Error(`Apify respondió ${res.status}: ${(await res.text()).slice(0, 200)}`);
   return res.json();
 }
@@ -240,10 +233,7 @@ export async function completarPortadas(maximo = 40): Promise<string> {
 }
 
 export async function itemsDelDataset(datasetId: string): Promise<Record<string, unknown>[]> {
-  const res = await fetch(`https://api.apify.com/v2/datasets/${datasetId}/items?clean=true&format=json`, {
-    headers: { Authorization: `Bearer ${tokenApify()}` },
-    cache: "no-store",
-  });
+  const res = await pedirApify(`/datasets/${datasetId}/items?clean=true&format=json`);
   if (!res.ok) throw new Error(`No se pudo leer el dataset (${res.status})`);
   return res.json();
 }

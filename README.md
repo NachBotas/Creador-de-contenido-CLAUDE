@@ -22,7 +22,9 @@ historias, mide qué funciona mejor y arma bancos de ideas y de hooks para crear
   Publicada en Vercel, región São Paulo (`gru1`), junto a la base de datos.
 - **Base de datos:** Supabase (Postgres). La estructura está en `supabase/migrations/`, numerada en orden.
 - **Archivos:** fotos y videos de historias, portadas y miniaturas en Cloudflare R2.
-- **Scraping:** todo por Apify.
+- **Scraping:** todo por Apify. Se pueden conectar dos cuentas (`APIFY_TOKEN` y `APIFY_TOKEN_2`): cada
+  corrida usa la que tenga más crédito libre y, si una se agota, pasa a la otra. El crédito de cada
+  una se ve en Referentes.
   - Pestaña Reels de cada perfil: `apify~instagram-reel-scraper`. Trae también los reels que no se suben al feed.
   - Feed (solo carruseles e imágenes) y datos del perfil: `apify~instagram-scraper`.
   - Historias: `goat255~instagram-stories-highlights-scraper`.

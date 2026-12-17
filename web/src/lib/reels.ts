@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "./supabase";
+import { pedirApify } from "./apifyCuentas";
 import { videoSinAudio } from "./video";
 
 // El link de video de Instagram vence (parámetro "oe" = fecha de vencimiento en hexadecimal).
@@ -25,14 +26,14 @@ export async function linksReel(id: string): Promise<LinksReel> {
   const aparte = videoSinAudio(p.media_url);
   if (vigente(p.media_url) && (!aparte || vigente(p.audio_url))) return { video: p.media_url!, audio: aparte ? p.audio_url : null };
 
-  const token = process.env.APIFY_TOKEN;
-  if (!token) throw new Error("Falta APIFY_TOKEN");
-  const res = await fetch("https://api.apify.com/v2/acts/apify~instagram-scraper/run-sync-get-dataset-items?timeout=50", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ directUrls: [`https://www.instagram.com/reel/${p.ig_id}/`], resultsType: "posts", resultsLimit: 1, addParentData: false }),
-    cache: "no-store",
-  });
+  const res = await pedirApify(
+    "/acts/apify~instagram-scraper/run-sync-get-dataset-items?timeout=50",
+    {
+      method: "POST",
+      body: JSON.stringify({ directUrls: [`https://www.instagram.com/reel/${p.ig_id}/`], resultsType: "posts", resultsLimit: 1, addParentData: false }),
+    },
+    true,
+  );
   const items = (await res.json().catch(() => [])) as { videoUrl?: string; audioUrl?: string; videoPlayCount?: number; likesCount?: number; commentsCount?: number }[];
   const nuevo = Array.isArray(items) ? items[0] : undefined;
   if (!nuevo?.videoUrl) throw new Error("Instagram no devolvió el video (puede haberse borrado)");

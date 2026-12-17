@@ -1,3 +1,5 @@
+import CreditoApify from "@/components/CreditoApify";
+import { saldosApify, type SaldoApify } from "@/lib/apifyCuentas";
 import { agregarFormato, agregarReferente, completarPortadasAccion, guardarAjusteSync, sincronizar } from "@/app/acciones";
 import { historialAutomatico, leerSyncDiaria, pendientesDePortada } from "@/lib/apify";
 import HistorialAutomatico from "@/components/HistorialAutomatico";
@@ -16,7 +18,7 @@ export const metadata = { title: "Referentes · Radar de contenido" };
 
 export default async function Referentes({ searchParams }: { searchParams: Promise<{ msg?: string; error?: string; sync?: string }> }) {
   const { msg, error, sync } = await searchParams;
-  const [referentes, formatos, conteos, diaria, sinPortada, ritmo, carpetas, corridas] = await Promise.all([listarReferentes(), listarFormatos(), conteosPorReferente(), leerSyncDiaria(), pendientesDePortada(), ritmoReferentes(), listarCarpetas(), historialAutomatico(7)]);
+  const [referentes, formatos, conteos, diaria, sinPortada, ritmo, carpetas, corridas, saldos] = await Promise.all([listarReferentes(), listarFormatos(), conteosPorReferente(), leerSyncDiaria(), pendientesDePortada(), ritmoReferentes(), listarCarpetas(), historialAutomatico(7), saldosApify().catch((): SaldoApify[] => [])]);
   const refsSync = referentes.map((r) => ({ id: r.id, usuario: r.ig_username, contenido: r.contenido_activo, historias: r.historias_activo, ritmo: ritmo.get(r.id) ?? 0 }));
 
   return (
@@ -93,6 +95,8 @@ export default async function Referentes({ searchParams }: { searchParams: Promi
           <button className="h-9 rounded-lg bg-acento px-4 text-sm font-semibold text-black hover:bg-acento-osc">Completar ahora</button>
         </form>
       )}
+
+      {referentes.length > 0 && <CreditoApify saldos={saldos} />}
 
       {referentes.length > 0 && (
         <div id="sincronizar" className="grid scroll-mt-6 gap-4 lg:grid-cols-2">
